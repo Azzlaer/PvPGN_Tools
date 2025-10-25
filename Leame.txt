@@ -1,0 +1,37 @@
+# 📘 LEÉME - PvPGN Log Monitor
+
+## 🧩 ¿Qué es este programa?
+**PvPGN Log Monitor** es una herramienta en **Python** que monitorea el archivo de 
+registro (`bnetd.log`) del servidor PvPGN y envía eventos 
+importantes a un canal de **Discord**, además de poder registrar los datos en una base de datos **MySQL**.
+
+---
+
+## ⚙️ ¿Qué hace?
+Detecta automáticamente eventos como:
+- ✅ Jugadores que **entran** al servidor  
+- ❌ Jugadores que **salen**  
+- 🎮 Partidas **creadas**  
+- 🕹️ Jugadores que **entran a una partida**  
+- 💀 Partidas **cerradas o destruidas**
+
+Y los envía al canal de Discord configurado.  
+Además, puede guardar todo en MySQL para llevar un **historial de partidas y jugadores**.
+
+---
+
+## 📁 Archivos del proyecto
+
+| Archivo | Descripción |
+|----------|--------------|
+| `main.py` o `log_monitor.py` | Código principal del monitor |
+| `config.ini` | Archivo de configuración |
+| `leeame.txt` | Este archivo explicativo |
+| `monitor.log` | (Se genera automáticamente) Registro interno del script |
+
+---
+
+## 🛠️ Cómo configurar `config.ini`
+Explicación detallada de cada parámetro del archivo de configuración para personalizar el comportamiento del programa.
+
+(Contenido completo igual al mostrado anteriormente en la conversación...)
