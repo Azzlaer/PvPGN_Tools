@@ -4,8 +4,14 @@ import time
 import requests
 import logging
 import os
+import sys
 import threading
 from datetime import datetime
+import io
+
+# 🔧 Forzar salida estándar a UTF-8
+sys.stdout = io.TextIOWrapper(sys.stdout.detach(), encoding='utf-8', errors='replace')
+sys.stderr = io.TextIOWrapper(sys.stderr.detach(), encoding='utf-8', errors='replace')
 
 try:
     import tkinter as tk
@@ -24,17 +30,35 @@ except ImportError:
 
 class LogMonitor:
     def __init__(self, config_path='config.ini', gui_output=None):
-        self.config_path = config_path
+        import sys
+
+        # 🔍 Detectar correctamente la carpeta base
+        if getattr(sys, 'frozen', False):
+            # Si es un ejecutable (.exe), obtener el directorio desde donde fue ejecutado
+            base_dir = os.path.dirname(os.path.abspath(sys.executable))
+        else:
+            # Si es un script .py
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+
+        # Si PHP lo ejecuta desde otro directorio, usar el working dir real
+        cwd = os.getcwd()
+        if os.path.exists(os.path.join(cwd, 'config.ini')):
+            base_dir = cwd  # prioriza el directorio actual de ejecución
+
+        self.base_dir = base_dir
+        self.config_path = os.path.join(base_dir, 'config.ini')
         self.gui_output = gui_output
         self.running = False
         self.thread = None
         self.active_games = {}
 
+        # 🧩 Cargar configuración
         self._load_config()
         self._setup_logging()
         self._gui_log("🔍 Ejecutando auto-test inicial...\n")
-        self.run_self_test()  # Auto test al iniciar
+        self.run_self_test()
 
+        # 🗄️ Conexión a MySQL si está habilitado
         if self.use_mysql and MYSQL_AVAILABLE:
             self._connect_mysql()
         else:
@@ -42,6 +66,8 @@ class LogMonitor:
             self.cursor = None
             if self.use_mysql:
                 logging.warning("⚠️ MySQL activado pero el módulo no está instalado.")
+
+
 
     # ---------------- CONFIGURACIÓN ---------------- #
     def _load_config(self):
@@ -78,9 +104,11 @@ class LogMonitor:
     def _setup_logging(self):
         handlers = [logging.StreamHandler()]
         if self.save_local_log:
-            log_file = os.path.join(os.path.dirname(__file__), "monitor.log")
+            log_file = os.path.join(self.base_dir, "monitor.log")
             handlers.append(logging.FileHandler(log_file, encoding="utf-8"))
-        logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s', handlers=handlers)
+        logging.basicConfig(level=logging.INFO,
+                            format='[%(asctime)s] %(levelname)s: %(message)s',
+                            handlers=handlers)
 
     # ---------------- AUTO TEST ---------------- #
     def run_self_test(self):
@@ -184,8 +212,19 @@ class LogMonitor:
 
     # ---------------- PROCESAR LÍNEAS ---------------- #
     def _process_line(self, line):
-        # Igual que antes (omito por espacio, es el mismo método del mensaje previo)
-        pass  # <-- Inserta aquí el método _process_line completo del script anterior
+        # Aquí puedes insertar la lógica para detectar eventos relevantes en el log
+        # Ejemplo simple:
+        if "client connected" in line.lower():
+            user = re.search(r'\[(.*?)\]', line)
+            user = user.group(1) if user else "Desconocido"
+            msg = self.message_join.format(user=user)
+            self._send_discord(msg)
+        elif "client disconnected" in line.lower():
+            user = re.search(r'\[(.*?)\]', line)
+            user = user.group(1) if user else "Desconocido"
+            msg = self.message_leave.format(user=user)
+            self._send_discord(msg)
+        # Aquí puedes seguir añadiendo detección de partidas, etc.
 
     # ---------------- AUXILIARES ---------------- #
     def _send_discord(self, msg):
@@ -228,14 +267,16 @@ class LogMonitorGUI:
         self.root.geometry("800x560")
         self.root.configure(bg="#1e1e1e")
 
-        ttk.Label(self.root, text="Monitoreo de PvPGN Log", font=("Segoe UI", 14, "bold"), background="#1e1e1e", foreground="white").pack(pady=10)
+        ttk.Label(self.root, text="Monitoreo de PvPGN Log", font=("Segoe UI", 14, "bold"),
+                  background="#1e1e1e", foreground="white").pack(pady=10)
 
         btn_frame = ttk.Frame(self.root)
         btn_frame.pack(pady=5)
         ttk.Button(btn_frame, text="Iniciar monitoreo", command=self.start_monitor).pack(side="left", padx=10)
         ttk.Button(btn_frame, text="Detener", command=self.stop_monitor).pack(side="left", padx=10)
 
-        self.output = scrolledtext.ScrolledText(self.root, wrap=tk.WORD, width=90, height=22, bg="#252526", fg="white", font=("Consolas", 10))
+        self.output = scrolledtext.ScrolledText(self.root, wrap=tk.WORD, width=90, height=22,
+                                                bg="#252526", fg="white", font=("Consolas", 10))
         self.output.pack(padx=10, pady=10)
         self.output.insert(tk.END, "Cargando configuración...\n")
         self.output.configure(state="disabled")
